@@ -1,0 +1,17 @@
+# deps
+node_modules/
+
+# env
+.env
+
+# build
+dist/
+
+# database
+drizzle/
+
+# logs
+*.log
+
+# OS
+.DS_Store
