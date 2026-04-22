@@ -2,7 +2,7 @@ import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentation
 import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
 import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { envDetector, hostDetector, osDetector, processDetector, resourceFromAttributes } from '@opentelemetry/resources';
+import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchLogRecordProcessor } from '@opentelemetry/sdk-logs';
 import { AggregationTemporality, PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import { NodeSDK } from '@opentelemetry/sdk-node';
@@ -10,88 +10,81 @@ import { BatchSpanProcessor } from '@opentelemetry/sdk-trace-node';
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions';
 import { ATTR_SERVICE_INSTANCE_ID } from '@opentelemetry/semantic-conventions/incubating';
 import { hostname } from 'os';
+import { DEFAULT_METRIC_EXPORT_INTERVAL_MS, DEFAULT_SERVICE_VERSION } from '../constants';
 import { env } from './env';
 
 function parseHeaders(headersString?: string): Record<string, string> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (!headersString) return headers;
 
-  if (headersString) {
-    headersString.split(',').forEach((header) => {
-      const [key, value] = header.split('=').map((s) => s.trim());
-      if (key && value) {
-        headers[key] = value;
-      }
-    });
+  for (const raw of headersString.split(',')) {
+    const entry = raw.trim();
+    const separator = entry.indexOf('=');
+    if (separator <= 0) continue;
+
+    const key = entry.slice(0, separator).trim();
+    const value = entry.slice(separator + 1).trim();
+    if (key && value) headers[key] = value;
   }
 
   return headers;
 }
 
-export function initializeTelemetry(): NodeSDK {
-  // Create custom resource with service information
-  const serviceResource = resourceFromAttributes({
+function buildResource() {
+  return resourceFromAttributes({
     [ATTR_SERVICE_NAME]: env.SERVICE_NAME,
-    [ATTR_SERVICE_VERSION]: env.SERVICE_VERSION || '1.0.0',
+    [ATTR_SERVICE_VERSION]: env.SERVICE_VERSION ?? DEFAULT_SERVICE_VERSION,
     [ATTR_SERVICE_INSTANCE_ID]: hostname(),
     'service.namespace': env.SERVICE_NAMESPACE,
     'deployment.environment': env.DEPLOYMENT_ENVIRONMENT,
   });
+}
 
-  // Use the service resource directly - NodeSDK will handle additional detection
-  const resource = serviceResource;
-
-  // Debug: Log resource attributes
-  console.log('OpenTelemetry Resource Attributes:', resource.attributes);
-
-  const headers = parseHeaders(env.OTEL_EXPORTER_OTLP_HEADERS);
+function buildExporters(headers: Record<string, string>) {
+  const base = env.OTEL_EXPORTER_OTLP_ENDPOINT;
 
   const traceExporter = new OTLPTraceExporter({
-    url: env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT ||
-         `${env.OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces`,
+    url: env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT ?? `${base}/v1/traces`,
     headers,
   });
 
   const metricExporter = new OTLPMetricExporter({
-    url: env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT ||
-         `${env.OTEL_EXPORTER_OTLP_ENDPOINT}/v1/metrics`,
+    url: env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT ?? `${base}/v1/metrics`,
     headers,
     temporalityPreference: AggregationTemporality.CUMULATIVE,
   });
 
   const logExporter = new OTLPLogExporter({
-    url: env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT ||
-         `${env.OTEL_EXPORTER_OTLP_ENDPOINT}/v1/logs`,
+    url: env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT ?? `${base}/v1/logs`,
     headers,
   });
 
-  const metricExportInterval = env.OTEL_METRIC_EXPORT_INTERVAL
-    ? Number.parseInt(env.OTEL_METRIC_EXPORT_INTERVAL, 10)
-    : 10000;
+  return { traceExporter, metricExporter, logExporter };
+}
 
-  const sdk = new NodeSDK({
-    resource,
+function buildInstrumentations() {
+  return [
+    getNodeAutoInstrumentations({
+      '@opentelemetry/instrumentation-fs': { enabled: false },
+      '@opentelemetry/instrumentation-net': { enabled: false },
+      '@opentelemetry/instrumentation-dns': { enabled: false },
+    }),
+  ];
+}
+
+export function initializeTelemetry(): NodeSDK {
+  const headers = parseHeaders(env.OTEL_EXPORTER_OTLP_HEADERS);
+  const { traceExporter, metricExporter, logExporter } = buildExporters(headers);
+  const exportIntervalMillis = env.OTEL_METRIC_EXPORT_INTERVAL ?? DEFAULT_METRIC_EXPORT_INTERVAL_MS;
+
+  return new NodeSDK({
+    resource: buildResource(),
     spanProcessors: [new BatchSpanProcessor(traceExporter)],
     metricReader: new PeriodicExportingMetricReader({
       exporter: metricExporter,
-      exportIntervalMillis: metricExportInterval,
+      exportIntervalMillis,
     }),
     logRecordProcessors: [new BatchLogRecordProcessor(logExporter)],
-    instrumentations: [
-      getNodeAutoInstrumentations({
-        '@opentelemetry/instrumentation-fs': {
-          enabled: false,
-        },
-        '@opentelemetry/instrumentation-net': {
-          enabled: false,
-        },
-        '@opentelemetry/instrumentation-dns': {
-          enabled: false,
-        },
-      }),
-    ],
+    instrumentations: buildInstrumentations(),
   });
-
-  return sdk;
 }

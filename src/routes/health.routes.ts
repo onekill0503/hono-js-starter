@@ -1,17 +1,10 @@
 import { Hono } from 'hono';
 import { describeRoute, resolver } from 'hono-openapi';
-import { z } from 'zod';
+import type { AppEnv } from '../types/context';
 import { success } from '../utils/response';
+import { healthResponseSchema } from './schemas';
 
-const health = new Hono();
-
-const healthResponseSchema = z.object({
-  message: z.string(),
-  data: z.object({
-    status: z.string(),
-    timestamp: z.string(),
-  }),
-});
+const health = new Hono<AppEnv>();
 
 health.get(
   '/',
@@ -30,12 +23,12 @@ health.get(
       },
     },
   }),
-  (c) => {
-    return success(c, {
-      status: 'ok',
-      timestamp: new Date().toISOString(),
-    }, 'Service is healthy');
-  }
+  (c) =>
+    success(
+      c,
+      { status: 'ok', timestamp: new Date().toISOString() },
+      'Service is healthy'
+    )
 );
 
 export default health;

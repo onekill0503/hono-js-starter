@@ -1,15 +1,1 @@
-export interface Env {
-  NODE_ENV: string;
-  DATABASE_URL: string;
-  JWT_SECRET: string;
-  OTEL_EXPORTER_OTLP_ENDPOINT: string;
-  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?: string;
-  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT?: string;
-  OTEL_EXPORTER_OTLP_LOGS_ENDPOINT?: string;
-  OTEL_EXPORTER_OTLP_HEADERS?: string;
-  OTEL_METRIC_EXPORT_INTERVAL?: string;
-  SERVICE_NAME: string;
-  SERVICE_VERSION?: string;
-  SERVICE_NAMESPACE: string;
-  DEPLOYMENT_ENVIRONMENT: string;
-}
+export type { Env } from '../configs/env.schema';

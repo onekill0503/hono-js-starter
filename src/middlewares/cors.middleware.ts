@@ -1,7 +1,9 @@
 import { cors } from 'hono/cors';
+import { env } from '../configs/env';
+import { parseOrigins } from '../utils/origins';
 
 export const corsMiddleware = cors({
-  origin: ['http://localhost:3000', 'http://localhost:5173'],
+  origin: parseOrigins(env.CORS_ORIGINS),
   allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization'],
   exposeHeaders: ['Content-Length', 'X-Request-Id'],
