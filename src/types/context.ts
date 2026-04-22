@@ -1,7 +1,6 @@
 import type { Context as HonoContext } from 'hono';
-import type { Env } from './env';
 
-export interface Variables {
+export interface AppVariables {
   userId?: string;
   user?: {
     id: string;
@@ -9,4 +8,8 @@ export interface Variables {
   };
 }
 
-export type Context = HonoContext<{ Bindings: Env; Variables: Variables }>;
+export interface AppEnv {
+  Variables: AppVariables;
+}
+
+export type Context = HonoContext<AppEnv>;

@@ -1,52 +1,35 @@
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { HttpStatus } from '../constants';
 import type { Context } from '../types/context';
 import type { BaseResponse, PaginatedResponse, PaginationMeta } from '../types/response';
 
-export function success<T>(
+function jsonResponse<T>(
   c: Context,
-  data: T,
-  message = 'Success',
-  status = 200 as const
+  body: BaseResponse<T>,
+  status: ContentfulStatusCode
 ) {
-  const response: BaseResponse<T> = {
-    message,
-    data,
-  };
-  return c.json(response, status);
+  return c.json(body, status);
 }
 
-export function created<T>(
-  c: Context,
-  data: T,
-  message = 'Created successfully'
-) {
-  return c.json({
-    message,
-    data,
-  } as BaseResponse<T>, 201);
+export function success<T>(c: Context, data: T, message = 'Success') {
+  return jsonResponse<T>(c, { message, data }, HttpStatus.OK);
+}
+
+export function created<T>(c: Context, data: T, message = 'Created successfully') {
+  return jsonResponse<T>(c, { message, data }, HttpStatus.CREATED);
 }
 
 export function error(
   c: Context,
-  error: string,
+  errorMessage: string,
   message = 'An error occurred',
-  status = 500 as const
+  status: ContentfulStatusCode = HttpStatus.INTERNAL_SERVER_ERROR
 ) {
-  const response: BaseResponse = {
-    message,
-    error,
-  };
-  return c.json(response, status);
+  return jsonResponse(c, { message, error: errorMessage }, status);
 }
 
-export function badRequest(
-  c: Context,
-  errorMessage: string,
-  message = 'Bad request'
-) {
-  return c.json({
-    message,
-    error: errorMessage,
-  } as BaseResponse, 400);
+export function badRequest(c: Context, errorMessage: string, message = 'Bad request') {
+  return error(c, errorMessage, message, HttpStatus.BAD_REQUEST);
 }
 
 export function unauthorized(
@@ -54,10 +37,7 @@ export function unauthorized(
   errorMessage = 'Unauthorized',
   message = 'Authentication required'
 ) {
-  return c.json({
-    message,
-    error: errorMessage,
-  } as BaseResponse, 401);
+  return error(c, errorMessage, message, HttpStatus.UNAUTHORIZED);
 }
 
 export function forbidden(
@@ -65,10 +45,7 @@ export function forbidden(
   errorMessage = 'Forbidden',
   message = 'Access denied'
 ) {
-  return c.json({
-    message,
-    error: errorMessage,
-  } as BaseResponse, 403);
+  return error(c, errorMessage, message, HttpStatus.FORBIDDEN);
 }
 
 export function notFound(
@@ -76,21 +53,11 @@ export function notFound(
   errorMessage = 'Not found',
   message = 'Resource not found'
 ) {
-  return c.json({
-    message,
-    error: errorMessage,
-  } as BaseResponse, 404);
+  return error(c, errorMessage, message, HttpStatus.NOT_FOUND);
 }
 
-export function conflict(
-  c: Context,
-  errorMessage: string,
-  message = 'Conflict'
-) {
-  return c.json({
-    message,
-    error: errorMessage,
-  } as BaseResponse, 409);
+export function conflict(c: Context, errorMessage: string, message = 'Conflict') {
+  return error(c, errorMessage, message, HttpStatus.CONFLICT);
 }
 
 export function paginated<T>(
@@ -99,10 +66,6 @@ export function paginated<T>(
   meta: PaginationMeta,
   message = 'Success'
 ) {
-  const response: PaginatedResponse<T> = {
-    message,
-    data,
-    meta,
-  };
-  return c.json(response, 200);
+  const body: PaginatedResponse<T> = { message, data, meta };
+  return c.json(body, HttpStatus.OK);
 }

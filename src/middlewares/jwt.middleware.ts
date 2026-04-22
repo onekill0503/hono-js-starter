@@ -1,3 +1,4 @@
+import { BEARER_PREFIX } from '../constants';
 import type { Context } from '../types/context';
 import { verifyToken } from '../utils/jwt';
 import { unauthorized } from '../utils/response';
@@ -5,11 +6,15 @@ import { unauthorized } from '../utils/response';
 export async function jwtMiddleware(c: Context, next: () => Promise<void>) {
   const authHeader = c.req.header('Authorization');
 
-  if (!authHeader?.startsWith('Bearer ')) {
+  if (!authHeader?.startsWith(BEARER_PREFIX)) {
     return unauthorized(c, 'Missing or invalid authorization header');
   }
 
-  const token = authHeader.substring(7);
+  const token = authHeader.slice(BEARER_PREFIX.length).trim();
+
+  if (!token) {
+    return unauthorized(c, 'Missing or invalid authorization header');
+  }
 
   try {
     const payload = await verifyToken(token);

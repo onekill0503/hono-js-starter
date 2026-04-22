@@ -1,5 +1,7 @@
 import { csrf } from 'hono/csrf';
+import { env } from '../configs/env';
+import { parseOrigins } from '../utils/origins';
 
 export const csrfMiddleware = csrf({
-  origin: ['http://localhost:3000', 'http://localhost:5173'],
+  origin: parseOrigins(env.CSRF_ORIGINS ?? env.CORS_ORIGINS),
 });

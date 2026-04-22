@@ -1,26 +1,17 @@
 import { Hono } from 'hono';
 import { describeRoute, resolver } from 'hono-openapi';
-import { z } from 'zod';
 import { jwtMiddleware } from '../middlewares';
 import { findUserById } from '../services/user.service';
-import { success } from '../utils/response';
+import type { AppEnv } from '../types/context';
+import { notFound, success } from '../utils/response';
+import { errorResponseSchema, userDataSchema } from './schemas';
 
-const user = new Hono();
+const user = new Hono<AppEnv>();
 
 user.use('/*', jwtMiddleware);
 
-const userDataSchema = z.object({
-  message: z.string(),
-  data: z.object({
-    id: z.number(),
-    email: z.string(),
-    createdAt: z.string(),
-  }),
-});
-
-const errorResponseSchema = z.object({
-  message: z.string(),
-  error: z.string(),
+const jsonResponse = (schema: ReturnType<typeof resolver>) => ({
+  content: { 'application/json': { schema } },
 });
 
 user.get(
@@ -29,41 +20,30 @@ user.get(
     tags: ['User'],
     summary: 'Get current user',
     description: 'Get the currently authenticated user information',
-    security: [
-      {
-        Bearer: [],
-      },
-    ],
+    security: [{ Bearer: [] }],
     responses: {
-      200: {
-        description: 'User retrieved successfully',
-        content: {
-          'application/json': {
-            schema: resolver(userDataSchema),
-          },
-        },
-      },
-      401: {
-        description: 'Unauthorized',
-        content: {
-          'application/json': {
-            schema: resolver(errorResponseSchema),
-          },
-        },
-      },
+      200: { description: 'User retrieved successfully', ...jsonResponse(resolver(userDataSchema)) },
+      401: { description: 'Unauthorized', ...jsonResponse(resolver(errorResponseSchema)) },
+      404: { description: 'User not found', ...jsonResponse(resolver(errorResponseSchema)) },
     },
   }),
   async (c) => {
     const userId = c.get('userId');
     const userRecord = await findUserById(Number(userId));
 
-    const userData = {
-      id: userRecord.id,
-      email: userRecord.email,
-      createdAt: userRecord.createdAt.toISOString(),
-    };
+    if (!userRecord) {
+      return notFound(c, 'User not found');
+    }
 
-    return success(c, userData, 'User retrieved successfully');
+    return success(
+      c,
+      {
+        id: userRecord.id,
+        email: userRecord.email,
+        createdAt: userRecord.createdAt.toISOString(),
+      },
+      'User retrieved successfully'
+    );
   }
 );
 

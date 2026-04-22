@@ -1,17 +1,21 @@
 import { sign, verify } from 'hono/jwt';
 import { env } from '../configs/env';
+import { JWT_EXPIRATION_SECONDS } from '../constants';
+import type { JwtPayload, JwtPayloadInput } from '../types/jwt';
 
-export interface JwtPayload {
-  userId: string;
-  email: string;
-  exp?: number;
-}
+const JWT_ALGORITHM = 'HS256';
 
-export async function generateToken(payload: Omit<JwtPayload, 'exp'>): Promise<string> {
-  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7;
-  return await sign({ ...payload, exp }, env.JWT_SECRET);
+export async function generateToken(payload: JwtPayloadInput): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const claims: JwtPayload = {
+    ...payload,
+    iat: now,
+    exp: now + JWT_EXPIRATION_SECONDS,
+  };
+  return await sign(claims, env.JWT_SECRET, JWT_ALGORITHM);
 }
 
 export async function verifyToken(token: string): Promise<JwtPayload> {
-  return await verify(token, env.JWT_SECRET) as JwtPayload;
+  const payload = await verify(token, env.JWT_SECRET, JWT_ALGORITHM);
+  return payload as JwtPayload;
 }
